@@ -69,18 +69,27 @@ wait_for() {
     done
     echo "never saw: $1"
     shot failure
-    adb exec-out uiautomator dump /dev/tty | grep -oE 'text="[^"]+"' || true
+    adb exec-out uiautomator dump /dev/tty | grep -oE '<node [^>]*>' | grep -vE 'text="" .*content-desc=""' || true
+    adb logcat -d | grep -iE 'documentsui|recoveryswaper|InputDispatcher' | tail -40
+    echo "picture:$(base64 -w0 "$out/failure.png")"
     adb logcat -d -b crash | tail -40
     exit 1
 }
 tap() { wait_for "$1"; adb shell input tap $(cat "$work/at"); sleep 1; }
-# The file picker can swallow a tap while its drawer closes, so it is tapped again until the next screen shows.
+# Chooses a file in the system's picker: by touch, or with the keyboard if the touch is not taken.
 pick() {
     wait_for "$1"
-    for _ in 1 2 3 4 5; do
-        ! find_on_screen "$1" > "$work/at" || adb shell input tap $(cat "$work/at")
+    for attempt in 1 2 3 4 5 6; do
+        if find_on_screen "$1" > "$work/at"; then
+            read -r x y < "$work/at"
+            if [ $((attempt % 2)) = 1 ]; then
+                adb shell input swipe "$x" "$y" "$x" "$y" 80
+            else
+                adb shell input keyevent KEYCODE_DPAD_DOWN KEYCODE_ENTER
+            fi
+        fi
         sleep 3
-        ! find_on_screen "$2" > /dev/null || return 0
+        ! find_on_screen "$2" > /dev/null || { echo "picked on attempt $attempt"; return 0; }
     done
 }
 partition_hash() { adb shell "head -c $1 /dev/block/loop40 | sha256sum" | cut -d' ' -f1; }
