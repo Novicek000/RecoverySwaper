@@ -141,7 +141,9 @@ shot 6-restored
 version() { adb shell dumpsys package "$app" | sed -n 's/.*versionName=//p' | head -1 | tr -d '\r'; }
 publish 98.0 "$newer"
 tap "Settings"
-adb shell input swipe 300 1000 300 300 200; sleep 1
+read -r width height < <(adb shell wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p' | tail -1)
+for _ in 1 2 3; do adb shell input swipe $((width / 2)) $((height * 3 / 4)) $((width / 2)) $((height / 5)) 300; done
+sleep 1
 tap "Check now"
 # The app closes, is replaced and opens again without another tap.
 wait_for "What’s new in 98.0"; shot 7-whats-new
