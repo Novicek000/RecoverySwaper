@@ -49,7 +49,7 @@ class SelfUpdate(private val context: Context, private val shell: Shell) {
                 check(apk)
             }
             val result = shell.run(installScript(apk.path, context.packageName, Process.myUid() / 100_000, reopen))
-            if ("Success" !in result.text) throw IOException(result.text.ifEmpty { "pm install: ${result.code}" })
+            if ("Success" !in result.text) throw IOException(result.text.ifEmpty { "pm install gave no answer" })
         } finally {
             apk.delete()
         }
@@ -81,7 +81,8 @@ class SelfUpdate(private val context: Context, private val shell: Shell) {
                 case "${'$'}out" in *Success*) $open ;; esac
                 echo "${'$'}out"
             """.trimIndent()
-            return "setsid sh -c ${script.shellQuoted()} &\nwait ${'$'}!"
+            // setsid may fork and return at once; cat waits until the script itself is done.
+            return "setsid sh -c ${script.shellQuoted()} | cat"
         }
     }
 }
