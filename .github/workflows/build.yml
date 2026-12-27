@@ -33,7 +33,11 @@ jobs:
           export KEYSTORE_FILE="$RUNNER_TEMP/test.p12" KEYSTORE_PASSWORD=throwaway
           keytool -genkeypair -keystore "$KEYSTORE_FILE" -storetype PKCS12 -alias recoveryswaper \
             -keyalg RSA -keysize 2048 -dname CN=test -storepass "$KEYSTORE_PASSWORD"
-          ./gradlew assembleRelease
+          # This version and two later ones to update to.
+          for version in "" 98 99; do
+            ./gradlew assembleDeviceTest ${version:+-PtestVersion=$version}
+            cp app/build/outputs/apk/deviceTest/app-deviceTest.apk "app$version.apk"
+          done
       - name: Allow KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -46,7 +50,7 @@ jobs:
           target: default
           arch: x86_64
           disable-animations: true
-          script: bash scripts/device-test.sh app/build/outputs/apk/release/app-release.apk
+          script: bash scripts/device-test.sh app.apk app98.apk app99.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,6 +1,5 @@
 package io.github.novicek000.recoveryswaper.ui
 
-import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
@@ -45,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -54,7 +52,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import io.github.novicek000.recoveryswaper.Actions
 import io.github.novicek000.recoveryswaper.R
 import io.github.novicek000.recoveryswaper.UiState
@@ -214,12 +211,11 @@ fun HomeScreen(state: UiState, actions: Actions, onExport: (Entry) -> Unit, onSe
 
 @Composable
 private fun Notices(state: UiState, actions: Actions, onFlash: (Entry) -> Unit) {
-    val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         state.update?.let { update ->
             Notice(R.drawable.ic_update, stringResource(R.string.update_available, update.version), null, warning = false) {
-                Button({ context.startActivity(Intent(Intent.ACTION_VIEW, update.url.toUri())) }) {
-                    Text(stringResource(R.string.open))
+                Button(actions::installUpdate) {
+                    Text(stringResource(R.string.update_now))
                 }
             }
         }

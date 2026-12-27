@@ -1,6 +1,7 @@
 package io.github.novicek000.recoveryswaper
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -127,8 +128,9 @@ class ScreensTest {
     fun changed() {
         show(ready.copy(current = null, changed = true, replaced = twrp, update = Release("1.1.0", "https://github.com")))
         shoot("changed")
+        compose.onNodeWithText("Zaktualizuj").performClick()
         compose.onNodeWithText("Zostaw obecne").performScrollTo().performClick()
-        assertEquals(listOf("keepCurrent"), calls)
+        assertEquals(listOf("installUpdate", "keepCurrent"), calls)
     }
 
     @Test
@@ -141,6 +143,29 @@ class ScreensTest {
         shoot("boot-only")
         compose.onAllNodesWithText("Wgraj").assertCountEquals(0)
         compose.onAllNodesWithText("Przywróć").assertCountEquals(0)
+    }
+
+    @Test
+    fun whatsNewComesFirstAfterAnUpdate() {
+        show(ready.copy(whatsNew = true))
+        shoot("whats-new")
+        compose.onAllNodesWithText("TWRP").assertCountEquals(0)
+        compose.onNodeWithText("Jasne").performClick()
+        assertEquals(listOf("dismissWhatsNew"), calls)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w360dp-h700dp-xxhdpi", fontScale = 1.3f)
+    fun whatsNewSmallWithLargeText() {
+        show(ready.copy(whatsNew = true), dark = true)
+        shoot("whats-new-small-en")
+        compose.onNodeWithText("Got it").assertIsDisplayed()
+    }
+
+    @Test
+    fun updating() {
+        show(ready.copy(busy = R.string.busy_updating))
+        shoot("updating")
     }
 
     @Test

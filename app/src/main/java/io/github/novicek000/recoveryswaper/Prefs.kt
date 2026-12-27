@@ -11,7 +11,8 @@ data class Settings(
     val theme: ThemeChoice = ThemeChoice.SYSTEM,
     val lock: Boolean = false,
     val allowDeleteOriginal: Boolean = false,
-    val weeklyUpdateCheck: Boolean = true,
+    /** Once a week: look for a new version, download it and install it. */
+    val autoUpdate: Boolean = true,
 )
 
 class Prefs(context: Context) {
@@ -22,13 +23,13 @@ class Prefs(context: Context) {
             theme = ThemeChoice.entries.find { it.name == store.getString("theme", null) } ?: ThemeChoice.SYSTEM,
             lock = store.getBoolean("lock", false),
             allowDeleteOriginal = store.getBoolean("allowDeleteOriginal", false),
-            weeklyUpdateCheck = store.getBoolean("weeklyUpdateCheck", true),
+            autoUpdate = store.getBoolean("weeklyUpdateCheck", true),
         )
         set(value) = store.edit {
             putString("theme", value.theme.name)
             putBoolean("lock", value.lock)
             putBoolean("allowDeleteOriginal", value.allowDeleteOriginal)
-            putBoolean("weeklyUpdateCheck", value.weeklyUpdateCheck)
+            putBoolean("weeklyUpdateCheck", value.autoUpdate)
         }
 
     /** The library entry that was last known to be on the phone. */
@@ -45,11 +46,17 @@ class Prefs(context: Context) {
     var update: Release?
         get() {
             val version = store.getString("updateVersion", null) ?: return null
-            val url = store.getString("updateUrl", null) ?: return null
-            return Release(version, url).takeIf { Updates.compareVersions(version, BuildConfig.VERSION_NAME) > 0 }
+            val url = store.getString("updateApk", null) ?: return null
+            return Release(version, url, store.getString("updateSha256", null)).takeIf { Updates.compareVersions(version, BuildConfig.VERSION_NAME) > 0 }
         }
         set(value) = store.edit {
             putString("updateVersion", value?.version)
-            putString("updateUrl", value?.url)
+            putString("updateApk", value?.apkUrl)
+            putString("updateSha256", value?.sha256)
         }
+
+    /** The version whose news were shown last. Null in a new install and after updating from 1.0.1 or older. */
+    var seenVersion: String?
+        get() = store.getString("seenVersion", null)
+        set(value) = store.edit { putString("seenVersion", value) }
 }

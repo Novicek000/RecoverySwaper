@@ -49,6 +49,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        AppUse.shown()
         if (model.state.value.settings.lock && leftAt != 0L && SystemClock.elapsedRealtime() - leftAt > RELOCK_AFTER_MS) {
             model.lock()
         }
@@ -65,6 +66,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        AppUse.hidden()
         if (isChangingConfigurations || prompting) return
         leftAt = SystemClock.elapsedRealtime()
         promptedForThisLock = false

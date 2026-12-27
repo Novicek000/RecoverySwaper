@@ -104,8 +104,8 @@ fun SettingsScreen(
         }
         Group(stringResource(R.string.updates)) {
             Segment(first = true) {
-                SwitchLine(R.drawable.ic_update, R.string.weekly_title, R.string.weekly_text, settings.weeklyUpdateCheck) { on ->
-                    actions.changeSettings { it.copy(weeklyUpdateCheck = on) }
+                SwitchLine(R.drawable.ic_update, R.string.auto_update_title, R.string.auto_update_text, settings.autoUpdate) { on ->
+                    actions.changeSettings { it.copy(autoUpdate = on) }
                 }
             }
             Segment(last = true) {
@@ -121,8 +121,8 @@ fun SettingsScreen(
                             Text(stringResource(R.string.check_now))
                         }
                     } else {
-                        Button({ context.startActivity(Intent(Intent.ACTION_VIEW, update.url.toUri())) }) {
-                            Text(stringResource(R.string.open))
+                        Button(actions::installUpdate) {
+                            Text(stringResource(R.string.update_now))
                         }
                     }
                 }
@@ -227,7 +227,7 @@ private fun segment(first: Boolean, last: Boolean): RoundedCornerShape {
 }
 
 @Composable
-private fun Segment(first: Boolean = false, last: Boolean = false, content: @Composable () -> Unit) {
+internal fun Segment(first: Boolean = false, last: Boolean = false, content: @Composable () -> Unit) {
     Surface(
         Modifier.fillMaxWidth(), shape = segment(first, last),
         color = MaterialTheme.colorScheme.surfaceContainer, content = content,

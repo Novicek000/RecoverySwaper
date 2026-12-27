@@ -1,43 +1,75 @@
 package io.github.novicek000.recoveryswaper.core
 
+import io.github.novicek000.recoveryswaper.BuildConfig
+import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import org.json.JSONArray
 
 const val REPOSITORY_URL = "https://github.com/Novicek000/RecoverySwaper"
 
-data class Release(val version: String, val url: String)
+/** [sha256] is what GitHub says about the APK, or null if it says nothing. */
+data class Release(val version: String, val apkUrl: String, val sha256: String? = null)
 
 object Updates {
-    private const val RELEASES = "https://api.github.com/repos/Novicek000/RecoverySwaper/releases?per_page=20"
-
     /** The newest release that is newer than [current], or null. Blocks; call it off the main thread. */
     fun check(current: String): Release? {
-        val connection = URL(RELEASES).openConnection() as HttpURLConnection
+        val json = get(BuildConfig.RELEASES_API) { connection -> connection.inputStream.bufferedReader().use { it.readText() } }
+        return newest(json, current)
+    }
+
+    /** Saves the APK of [release] to [target]. Blocks; call it off the main thread. */
+    fun download(release: Release, target: File) {
+        val digest = MessageDigest.getInstance("SHA-256")
+        get(release.apkUrl) { connection ->
+            connection.inputStream.use { input ->
+                target.outputStream().use { output ->
+                    val buffer = ByteArray(1 shl 16)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        digest.update(buffer, 0, count)
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+        }
+        val actual = digest.digest().joinToString("") { "%02x".format(it) }
+        if (release.sha256 != null && release.sha256 != actual) throw IOException("the download is damaged")
+    }
+
+    private fun <T> get(url: String, read: (HttpURLConnection) -> T): T {
+        val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 15_000
             connection.readTimeout = 15_000
-            connection.setRequestProperty("Accept", "application/vnd.github+json")
             connection.setRequestProperty("User-Agent", "RecoverySwaper")
             if (connection.responseCode != 200) throw IOException("GitHub answered ${connection.responseCode}")
-            return newest(connection.inputStream.bufferedReader().use { it.readText() }, current)
+            return read(connection)
         } finally {
             connection.disconnect()
         }
     }
 
-    fun newest(json: String, current: String): Release? {
+    fun newest(json: String, current: String, downloads: String = BuildConfig.DOWNLOADS): Release? {
         val releases = JSONArray(json)
         return (0 until releases.length()).map { releases.getJSONObject(it) }
             .filter { !it.optBoolean("draft") }
             // A release whose APK is still being built is not an update yet.
-            .filter { release ->
+            .mapNotNull { release ->
                 val assets = release.optJSONArray("assets") ?: JSONArray()
-                (0 until assets.length()).any { assets.getJSONObject(it).optString("name").endsWith(".apk") }
+                val apk = (0 until assets.length()).map(assets::getJSONObject).find { it.optString("name").endsWith(".apk") }
+                apk?.let {
+                    Release(
+                        release.getString("tag_name").removePrefix("v"),
+                        it.getString("browser_download_url"),
+                        it.optString("digest").takeIf { digest -> digest.startsWith("sha256:") }?.removePrefix("sha256:"),
+                    )
+                }
             }
-            .map { Release(it.getString("tag_name").removePrefix("v"), it.getString("html_url")) }
-            .filter { it.url.startsWith("$REPOSITORY_URL/", ignoreCase = true) && compareVersions(it.version, current) > 0 }
+            .filter { it.apkUrl.startsWith(downloads, ignoreCase = true) && compareVersions(it.version, current) > 0 }
             .maxWithOrNull { a, b -> compareVersions(a.version, b.version) }
     }
 
