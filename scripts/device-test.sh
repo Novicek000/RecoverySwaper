@@ -42,6 +42,7 @@ SETUP
 adb root; sleep 3; adb wait-for-device
 adb push "$work/original.img" "$work/su" "$work/setup.sh" /data/local/tmp/ > /dev/null
 adb push "$work/TWRP-test.img" /sdcard/Download/ > /dev/null
+adb shell content call --uri content://media --method scan_volume --arg external_primary > /dev/null
 adb shell sh /data/local/tmp/setup.sh
 adb shell 'toybox nc -s 127.0.0.1 -p 5599 -L sh' > /dev/null 2>&1 &
 trap 'kill %1 2>/dev/null || true' EXIT
@@ -88,6 +89,8 @@ tap "Later"
 expect "$(adb shell "sha256sum /data/data/$app/files/recoveries/*.img" | cut -d' ' -f1)" "$original" "first backup equals the partition"
 
 tap "Add IMG file"
+tap "Show roots"
+tap "Downloads"
 tap "TWRP-test.img"
 wait_for "Name this recovery"; shot 2-name
 tap "Save"
