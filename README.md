@@ -41,7 +41,7 @@ Flashing a wrong image can leave you without a working recovery. Keep an exporte
 ## Release
 
 1. Raise `versionCode` and `versionName` in `app/build.gradle.kts` and write `docs/releases/v<version>.md`.
-2. Push the tag `v<version>`. The Release workflow builds, signs and publishes the APK.
+2. Merge to `main`. The Release workflow sees the new version, then builds, signs and publishes the APK.
 
 The workflow needs the repository secrets `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD`. All releases must use the same key, otherwise phones refuse the update.
 

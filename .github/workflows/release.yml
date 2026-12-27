@@ -1,36 +1,45 @@
-# Push a tag such as v1.0.1 and this builds, signs and publishes the APK.
+# When main gets a versionName that has no release yet, this builds, signs and publishes the APK.
 # Needs two repository secrets: KEYSTORE_BASE64 and KEYSTORE_PASSWORD.
 name: Release
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: write
+concurrency: release
 env:
   # Every release must carry this certificate, or phones refuse to update the app.
   CERTIFICATE_SHA256: cce7a27f6851a01786552bb83cf8d63c8d29a26347c214270478aacd37efd9f9
 jobs:
   release:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - name: Skip when this release already has an APK
-        id: state
+      - uses: actions/checkout@v4
+      - name: See whether this version is already released
+        id: version
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          assets=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' || true)
-          if grep -q '\.apk$' <<< "$assets"; then echo "done=true" >> "$GITHUB_OUTPUT"; fi
-      - uses: actions/checkout@v4
-        if: steps.state.outputs.done != 'true'
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -qxF "v$version" <<< "$tags"; then
+            echo "v$version is already released."
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-java@v4
-        if: steps.state.outputs.done != 'true'
+        if: steps.version.outputs.new == 'true'
         with:
           distribution: temurin
           java-version: 21
           cache: gradle
       - name: Build, sign and publish
-        if: steps.state.outputs.done != 'true'
+        if: steps.version.outputs.new == 'true'
         env:
+          VERSION: ${{ steps.version.outputs.version }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           GH_TOKEN: ${{ github.token }}
@@ -39,26 +48,23 @@ jobs:
             echo "::error::Add the KEYSTORE_BASE64 and KEYSTORE_PASSWORD secrets first."
             exit 1
           fi
-          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::The tag is $GITHUB_REF_NAME but versionName is $version."
+          notes="docs/releases/v$VERSION.md"
+          if [ ! -f "$notes" ]; then
+            echo "::error::Write $notes first."
             exit 1
           fi
           export KEYSTORE_FILE="$RUNNER_TEMP/release.p12"
           base64 -d <<< "$KEYSTORE_BASE64" > "$KEYSTORE_FILE"
           ./gradlew testDebugUnitTest assembleRelease
           rm "$KEYSTORE_FILE"
-          apk="RecoverySwaper-$version.apk"
+          apk="RecoverySwaper-$VERSION.apk"
           cp app/build/outputs/apk/release/app-release.apk "$apk"
           signer=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          "$signer" verify --print-certs "$apk" | grep -q "$CERTIFICATE_SHA256" || {
+          "$signer" verify --print-certs "$apk" | grep "$CERTIFICATE_SHA256" || {
             echo "::error::The APK is signed with a different key."
             exit 1
           }
-          notes="docs/releases/$GITHUB_REF_NAME.md"
-          [ -f "$notes" ] || { mkdir -p docs/releases; echo "RecoverySwaper $version" > "$notes"; }
           prerelease=""
-          case "$version" in *-*) prerelease="--prerelease" ;; esac
-          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
-            gh release create "$GITHUB_REF_NAME" --title "RecoverySwaper $version" --notes-file "$notes" $prerelease
-          gh release upload "$GITHUB_REF_NAME" "$apk"
+          case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "v$VERSION" "$apk" --target "$GITHUB_SHA" \
+            --title "RecoverySwaper $VERSION" --notes-file "$notes" $prerelease
