@@ -48,6 +48,10 @@ class ProcessShell(private val command: List<String> = listOf("su")) : Shell {
         }
     }
 
+    fun close() {
+        process?.destroy()
+    }
+
     private fun ensureStarted() {
         if (process?.isAlive == true) return
         val started = ProcessBuilder(command).redirectErrorStream(true).start()

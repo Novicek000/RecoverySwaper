@@ -97,14 +97,10 @@
     <string name="allow_delete_title">Pozwól usunąć oryginał</string>
     <string name="allow_delete_text">Wyłączone chroni Twoją drogę powrotu</string>
     <string name="updates">Aktualizacje</string>
-    <string name="weekly_title">Sprawdzaj co tydzień</string>
-    <string name="weekly_text">Pyta GitHuba o nowszą wersję. Niczego nie pobiera.</string>
     <string name="check_now">Sprawdź teraz</string>
     <string name="up_to_date">Masz najnowszą wersję</string>
     <string name="update_check_failed">Nie udało się połączyć z GitHubem</string>
     <string name="update_available">Dostępna wersja %1$s</string>
-    <string name="update_tap">Dotknij, aby otworzyć stronę pobierania</string>
-    <string name="open">Otwórz</string>
     <string name="about">Informacje</string>
     <string name="phone_info">O telefonie</string>
     <string name="phone_info_hint">Przydatne przy zgłaszaniu błędu</string>
@@ -128,4 +124,18 @@
     <string name="locked_title">RecoverySwaper jest zablokowany</string>
     <string name="lock_prompt">Potwierdź, że to Ty</string>
     <string name="no_screen_lock">Najpierw ustaw blokadę ekranu w telefonie</string>
+    <string name="auto_update_title">Aktualizuj automatycznie</string>
+    <string name="auto_update_text">Raz w tygodniu szuka nowej wersji na GitHubie, pobiera ją i instaluje.</string>
+    <string name="update_tap">Dotknij, aby zaktualizować</string>
+    <string name="update_now">Zaktualizuj</string>
+    <string name="busy_updating">Aktualizuję aplikację</string>
+    <string name="busy_updating_hint">Sama się zamknie i otworzy ponownie.</string>
+    <string name="update_failed">Nie udało się zainstalować aktualizacji. Możesz pobrać ją z GitHuba.</string>
+    <string name="whats_new_title">Co nowego w %1$s</string>
+    <string name="whats_new_done">Jasne</string>
+    <string-array name="whats_new">
+        <item>Aplikacja aktualizuje się teraz sama. Raz w tygodniu szuka nowej wersji, pobiera ją i instaluje.</item>
+        <item>Po każdej aktualizacji ten ekran pokaże, co się zmieniło.</item>
+        <item>Wolisz robić to ręcznie? Wyłącz automatyczne aktualizacje w ustawieniach.</item>
+    </string-array>
 </resources>

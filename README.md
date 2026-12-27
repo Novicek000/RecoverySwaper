@@ -17,7 +17,7 @@ A small Android app for rooted phones that keeps several recoveries (TWRP, Orang
 - Checks an image before flashing, writes it, reads it back and compares. If the write fails, it tries to put the previous recovery back.
 - Saves an unknown recovery before overwriting it, and notices when a system update has replaced yours.
 - Offers an app lock, light and dark themes, wallpaper colours, English and Polish.
-- Checks GitHub for a new version once a week, if you let it. That is the only use of the internet.
+- Updates itself: once a week it looks for a new version on GitHub, downloads and installs it, then shows what is new. You can turn this off. It is the only use of the internet.
 
 ## Requirements
 
@@ -40,7 +40,7 @@ Flashing a wrong image can leave you without a working recovery. Keep an exporte
 
 ## Release
 
-1. Raise `versionCode` and `versionName` in `app/build.gradle.kts` and write `docs/releases/v<version>.md`.
+1. Raise `versionCode` and `versionName` in `app/build.gradle.kts` write `docs/releases/v<version>.md`, and rewrite `whats_new` and `whats_new_version` in `strings.xml` (both languages).
 2. Merge to `main`. The Release workflow sees the new version, then builds, signs and publishes the APK.
 
 The workflow needs the repository secrets `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD`. All releases must use the same key, otherwise phones refuse the update.

@@ -98,14 +98,10 @@
     <string name="allow_delete_title">Allow deleting the original</string>
     <string name="allow_delete_text">Off protects your way back</string>
     <string name="updates">Updates</string>
-    <string name="weekly_title">Check once a week</string>
-    <string name="weekly_text">Asks GitHub for a newer version. Nothing is downloaded.</string>
     <string name="check_now">Check now</string>
     <string name="up_to_date">You have the newest version</string>
     <string name="update_check_failed">Could not reach GitHub</string>
     <string name="update_available">Version %1$s is available</string>
-    <string name="update_tap">Tap to open the download page</string>
-    <string name="open">Open</string>
     <string name="about">About</string>
     <string name="phone_info">About your phone</string>
     <string name="phone_info_hint">Useful when you report a problem</string>
@@ -129,4 +125,20 @@
     <string name="locked_title">RecoverySwaper is locked</string>
     <string name="lock_prompt">Confirm it is you</string>
     <string name="no_screen_lock">Set a screen lock on your phone first</string>
+    <string name="auto_update_title">Update automatically</string>
+    <string name="auto_update_text">Once a week, looks for a new version on GitHub, then downloads and installs it.</string>
+    <string name="update_tap">Tap to update</string>
+    <string name="update_now">Update</string>
+    <string name="busy_updating">Updating the app</string>
+    <string name="busy_updating_hint">It will close and open again by itself.</string>
+    <string name="update_failed">The update could not be installed. You can download it from GitHub instead.</string>
+    <string name="whats_new_title">What’s new in %1$s</string>
+    <string name="whats_new_done">Got it</string>
+    <!-- The news of exactly one version: rewrite both for every release, in every language. -->
+    <string name="whats_new_version" translatable="false">1.0.2</string>
+    <string-array name="whats_new">
+        <item>The app now updates itself. Once a week it looks for a new version, downloads it and installs it.</item>
+        <item>After every update, this screen tells you what has changed.</item>
+        <item>Prefer to update by hand? Turn automatic updates off in Settings.</item>
+    </string-array>
 </resources>

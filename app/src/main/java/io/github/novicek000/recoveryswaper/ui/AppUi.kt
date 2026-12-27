@@ -69,6 +69,7 @@ fun AppUi(state: UiState, actions: Actions, onUnlock: () -> Unit, onLockChange: 
                 }
             }
 
+            state.whatsNew -> WhatsNewScreen(actions::dismissWhatsNew)
             state.phase == Phase.READY -> Ready(state, actions, onLockChange)
             else -> Starting(state, actions)
         }
@@ -115,7 +116,7 @@ private fun Ready(state: UiState, actions: Actions, onLockChange: (Boolean) -> U
     BackHandler(screen != Screen.HOME) {
         screen = if (screen == Screen.PHONE) Screen.SETTINGS else Screen.HOME
     }
-    AskForNotifications(enabled = state.settings.weeklyUpdateCheck && !state.offerExport)
+    AskForNotifications(enabled = state.settings.autoUpdate && !state.offerExport)
 
     Box(Modifier.fillMaxSize()) {
         AnimatedContent(screen, label = "screen") { shown ->
@@ -189,6 +190,12 @@ private fun Ready(state: UiState, actions: Actions, onLockChange: (Boolean) -> U
                     Text(stringResource(busy), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
                     if (busy == R.string.step_writing) {
                         Text(stringResource(R.string.busy_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (busy == R.string.busy_updating) {
+                        Text(
+                            stringResource(R.string.busy_updating_hint), textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }

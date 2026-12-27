@@ -16,8 +16,11 @@ android {
         applicationId = "io.github.novicek000.recoveryswaper"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
+        buildConfigField("String", "RELEASES_API", "\"https://api.github.com/repos/Novicek000/RecoverySwaper/releases?per_page=20\"")
+        buildConfigField("String", "DOWNLOADS", "\"https://github.com/Novicek000/RecoverySwaper/releases/download/\"")
+        manifestPlaceholders["cleartext"] = false
     }
 
     androidResources {
@@ -43,6 +46,13 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.findByName("release")
         }
+        // The release build for scripts/device-test.sh, which serves updates from the computer.
+        create("deviceTest") {
+            initWith(getByName("release"))
+            buildConfigField("String", "RELEASES_API", "\"http://127.0.0.1:8099/releases.json\"")
+            buildConfigField("String", "DOWNLOADS", "\"http://127.0.0.1:8099/\"")
+            manifestPlaceholders["cleartext"] = true
+        }
         debug {
             applicationIdSuffix = ".debug"
         }
@@ -64,6 +74,17 @@ android {
             it.maxParallelForks = 3
             it.systemProperty("robolectric.dependency.repo.id", "central-mirror")
             it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+        }
+    }
+}
+
+// Stands in for a future release: -PtestVersion=99
+androidComponents {
+    onVariants(selector().withBuildType("deviceTest")) { variant ->
+        val version = providers.gradleProperty("testVersion").orNull ?: return@onVariants
+        variant.outputs.forEach {
+            it.versionCode.set(version.toInt())
+            it.versionName.set("$version.0")
         }
     }
 }

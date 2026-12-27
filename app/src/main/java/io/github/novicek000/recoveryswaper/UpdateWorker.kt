@@ -8,10 +8,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.core.net.toUri
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -19,11 +19,13 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import io.github.novicek000.recoveryswaper.core.ProcessShell
 import io.github.novicek000.recoveryswaper.core.Release
 import io.github.novicek000.recoveryswaper.core.Updates
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -37,7 +39,24 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val prefs = Prefs(applicationContext)
         val isNews = release != null && release != prefs.update
         prefs.update = release
-        if (isNews) notify(release)
+        if (release == null) return Result.success()
+        // Without the first backup, root may not have been granted yet; do not ask for it out of the blue.
+        if (prefs.firstBackupDone) {
+            if (AppUse.inUse) return Result.retry()
+            val shell = ProcessShell()
+            try {
+                jobLock.withLock {
+                    if (AppUse.inUse) return Result.retry()
+                    SelfUpdate(applicationContext, shell).install(release, reopen = false)
+                }
+                return Result.success()
+            } catch (e: IOException) {
+                Log.w("UpdateWorker", "could not install ${release.version}", e)
+            } finally {
+                shell.close()
+            }
+        }
+        if (isNews || runAttemptCount > 0) notify(release)
         return Result.success()
     }
 
@@ -54,7 +73,7 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             NotificationChannel(CHANNEL, context.getString(R.string.updates), NotificationManager.IMPORTANCE_DEFAULT),
         )
         val open = PendingIntent.getActivity(
-            context, 0, Intent(Intent.ACTION_VIEW, release.url.toUri()),
+            context, 0, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         manager.notify(

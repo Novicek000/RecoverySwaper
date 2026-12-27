@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Drives the real APK on a rooted emulator, with a loop device standing in for the recovery partition:
-# first backup, import, flash and restore. Never run this on a phone.
-# Usage: scripts/device-test.sh app.apk
+# first backup, import, flash, restore, and updates in the foreground and in the background.
+# Never run this on a phone.
+# Usage: scripts/device-test.sh app.apk newer.apk newest.apk (deviceTest builds)
 set -euo pipefail
-apk=$1
+apk=$1 newer=$2 newest=$3
 app=io.github.novicek000.recoveryswaper
 work=$(mktemp -d)
 out=${OUT_DIR:-$work}
@@ -45,7 +46,17 @@ adb push "$work/TWRP-test.img" /sdcard/Download/ > /dev/null
 adb shell content call --uri content://media --method scan_volume --arg external_primary > /dev/null
 adb shell sh /data/local/tmp/setup.sh
 adb shell 'toybox nc -s 127.0.0.1 -p 5599 -L sh' > /dev/null 2>&1 &
-trap 'kill %1 2>/dev/null || true' EXIT
+adb reverse tcp:8099 tcp:8099 > /dev/null
+mkdir "$work/web"
+python3 -m http.server 8099 --bind 127.0.0.1 --directory "$work/web" 2> "$out/downloads.log" &
+trap 'kill %1 %2 2>/dev/null || true' EXIT
+# Publishes an APK the way GitHub lists it.
+publish() {
+    cp "$2" "$work/web/$1.apk"
+    printf '[{"tag_name":"v%s","assets":[{"name":"%s.apk","digest":"sha256:%s","browser_download_url":"http://127.0.0.1:8099/%s.apk"}]}]' \
+        "$1" "$1" "$(sha256sum "$2" | cut -d' ' -f1)" "$1" > "$work/web/releases.json"
+}
+echo '[]' > "$work/web/releases.json"
 sleep 1
 
 # Prints the centre of the first element whose text or description matches.
@@ -127,4 +138,37 @@ tap "Restore"
 wait_for "Done. The write was verified."
 expect "$(partition_hash $((32 << 20)))" "$original" "partition holds the original again"
 shot 6-restored
+version() { adb shell dumpsys package "$app" | sed -n 's/.*versionName=//p' | head -1 | tr -d '\r'; }
+publish 98.0 "$newer"
+tap "Settings"
+adb shell input swipe 300 1000 300 300 200; sleep 1
+tap "Check now"
+# The app closes, is replaced and opens again without another tap.
+wait_for "What’s new in 98.0"; shot 7-whats-new
+expect "$(version)" 98.0 "update installed from the app"
+tap "Got it"
+wait_for "TWRP-test"
+adb shell am force-stop "$app"
+adb shell am start -W -n "$app/io.github.novicek000.recoveryswaper.MainActivity" > /dev/null
+wait_for "TWRP-test"
+echo "ok: the news are shown once"
+
+# The weekly job, eight days later, with nobody using the app.
+publish 99.0 "$newest"
+adb shell input keyevent KEYCODE_HOME; sleep 2
+adb shell "kill -9 \$(pidof $app)"
+adb shell "date @$(($(date +%s) + 8 * 86400))" > /dev/null
+for _ in $(seq 24); do
+    for id in $(adb shell dumpsys jobscheduler | grep -oE "JOB #u0a[0-9]+/[0-9]+.*$app" | sed 's/.*u0a[0-9]*\/\([0-9]*\).*/\1/' | sort -u); do
+        adb shell cmd jobscheduler run -f "$app" "$id" > /dev/null || true
+    done
+    sleep 5
+    [ "$(version)" != 99.0 ] || break
+done
+[ "$(version)" = 99.0 ] || { adb shell dumpsys jobscheduler | grep -A25 "$app" | head -80; adb logcat -d | grep -iE 'WM-|UpdateWorker|PackageManager' | tail -60; }
+expect "$(version)" 99.0 "update installed in the background"
+adb shell am start -W -n "$app/io.github.novicek000.recoveryswaper.MainActivity" > /dev/null
+wait_for "What’s new in 99.0"
+tap "Got it"
+wait_for "TWRP-test"; shot 8-updated
 echo "all device checks passed"

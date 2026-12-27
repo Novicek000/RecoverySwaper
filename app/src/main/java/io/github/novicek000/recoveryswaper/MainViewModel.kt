@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 enum class Phase { CHECKING, NO_ROOT, NO_PARTITION, BACKING_UP, START_FAILED, READY }
@@ -55,6 +56,8 @@ data class UiState(
     val update: Release? = null,
     val checkingUpdate: Boolean = false,
     val locked: Boolean = false,
+    /** This is the first start after an update. */
+    val whatsNew: Boolean = false,
 )
 
 /** Everything the screens can ask for. */
@@ -74,6 +77,8 @@ interface Actions {
     fun dismissMessage()
     fun changeSettings(change: (Settings) -> Settings)
     fun checkForUpdate()
+    fun installUpdate()
+    fun dismissWhatsNew()
 }
 
 class MainViewModel(app: Application) : AndroidViewModel(app), Actions {
@@ -83,11 +88,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app), Actions {
     private lateinit var swapper: Swapper
 
     private val mutableState = MutableStateFlow(
-        UiState(settings = prefs.settings, update = prefs.update, locked = prefs.settings.lock),
+        UiState(
+            settings = prefs.settings, update = prefs.update, locked = prefs.settings.lock,
+            whatsNew = prefs.firstBackupDone && prefs.seenVersion != BuildConfig.VERSION_NAME,
+        ),
     )
     val state = mutableState.asStateFlow()
 
     init {
+        // A new install has no news to show.
+        if (!prefs.firstBackupDone) prefs.seenVersion = BuildConfig.VERSION_NAME
         start()
     }
 
@@ -98,7 +108,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app), Actions {
                 if (!shell.hasRoot()) return@launch setPhase(Phase.NO_ROOT)
                 val device = partitions.detect() ?: return@launch setPhase(Phase.NO_PARTITION)
                 mutableState.update { it.copy(device = device) }
-                withContext(Dispatchers.IO) {
+                locked {
                     val files = getApplication<Application>().filesDir
                     if (!::swapper.isInitialized) {
                         swapper = Swapper(partitions, Library(File(files, "recoveries")), files::getUsableSpace)
@@ -218,8 +228,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app), Actions {
         val after = change(before)
         prefs.settings = after
         mutableState.update { it.copy(settings = after) }
-        if (before.weeklyUpdateCheck != after.weeklyUpdateCheck) {
-            UpdateWorker.schedule(getApplication(), after.weeklyUpdateCheck)
+        if (before.autoUpdate != after.autoUpdate) {
+            UpdateWorker.schedule(getApplication(), after.autoUpdate)
         }
     }
 
@@ -231,7 +241,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app), Actions {
                 val release = withContext(Dispatchers.IO) { Updates.check(BuildConfig.VERSION_NAME) }
                 prefs.update = release
                 mutableState.update { it.copy(update = release) }
-                if (release == null) show(Message(R.string.up_to_date))
+                if (release == null) show(Message(R.string.up_to_date)) else if (state.value.settings.autoUpdate) installUpdate()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 show(Message(R.string.update_check_failed))
@@ -239,6 +249,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app), Actions {
                 mutableState.update { it.copy(checkingUpdate = false) }
             }
         }
+    }
+
+    override fun installUpdate() {
+        val release = state.value.update ?: return
+        work(R.string.busy_updating) {
+            try {
+                SelfUpdate(getApplication(), shell).install(release, reopen = true)
+            } catch (e: IOException) {
+                show(Message(R.string.update_failed, detail = e.message.orEmpty()))
+            }
+        }
+    }
+
+    override fun dismissWhatsNew() {
+        prefs.seenVersion = BuildConfig.VERSION_NAME
+        mutableState.update { it.copy(whatsNew = false) }
     }
 
     fun lock() = mutableState.update { it.copy(locked = true) }
@@ -260,6 +286,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app), Actions {
         )
     }
 
+    /** Keeps the background update from replacing the app in the middle of [job]. */
+    private suspend fun locked(job: suspend () -> Unit) = withContext(Dispatchers.IO) { jobLock.withLock { job() } }
+
     /** Runs one job at a time and turns failures into messages. */
     private fun work(@StringRes label: Int?, job: suspend (Device) -> Unit) {
         val device = state.value.device ?: return
@@ -267,7 +296,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app), Actions {
         mutableState.update { it.copy(busy = label, message = null) }
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) { job(device) }
+                locked { job(device) }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 show(describe(e))
