@@ -79,6 +79,8 @@ fun HomeScreen(state: UiState, actions: Actions, onExport: (Entry) -> Unit, onSe
     val flashable = state.device?.location?.flashable == true
     val originals = state.entries.filter { it.source == Source.ORIGINAL }
     val others = state.entries.filter { it.source != Source.ORIGINAL && it.id != state.current?.id }
+    val showEmpty = flashable && state.entries.all { it.source == Source.ORIGINAL }
+    val showSection = showEmpty || others.isNotEmpty()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) actions.import(uri)
     }
@@ -125,7 +127,7 @@ fun HomeScreen(state: UiState, actions: Actions, onExport: (Entry) -> Unit, onSe
             Spacer(Modifier.height(16.dp))
         }
 
-        if (flashable || others.isNotEmpty()) {
+        if (showSection) {
             item("title") {
                 Text(
                     stringResource(R.string.my_recoveries),
@@ -135,7 +137,7 @@ fun HomeScreen(state: UiState, actions: Actions, onExport: (Entry) -> Unit, onSe
                 )
             }
         }
-        if (flashable && others.isEmpty()) {
+        if (showEmpty) {
             item("empty") {
                 Surface(
                     Modifier.fillMaxWidth(),
@@ -166,7 +168,7 @@ fun HomeScreen(state: UiState, actions: Actions, onExport: (Entry) -> Unit, onSe
         }
 
         itemsIndexed(originals, key = { _, entry -> entry.id }) { index, entry ->
-            if (index == 0) Spacer(Modifier.height(16.dp))
+            if (index == 0 && showSection) Spacer(Modifier.height(16.dp))
             OriginalCard(
                 entry,
                 canRestore = flashable && entry.id != state.current?.id,
