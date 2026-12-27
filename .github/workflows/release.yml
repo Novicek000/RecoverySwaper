@@ -27,6 +27,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
       - name: Build, sign and publish
         if: steps.state.outputs.done != 'true'
         env:
