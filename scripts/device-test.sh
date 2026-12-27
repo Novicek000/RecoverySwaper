@@ -74,6 +74,15 @@ wait_for() {
     exit 1
 }
 tap() { wait_for "$1"; adb shell input tap $(cat "$work/at"); sleep 1; }
+# The file picker can swallow a tap while its drawer closes, so it is tapped again until the next screen shows.
+pick() {
+    wait_for "$1"
+    for _ in 1 2 3 4 5; do
+        ! find_on_screen "$1" > "$work/at" || adb shell input tap $(cat "$work/at")
+        sleep 3
+        ! find_on_screen "$2" > /dev/null || return 0
+    done
+}
 partition_hash() { adb shell "head -c $1 /dev/block/loop40 | sha256sum" | cut -d' ' -f1; }
 expect() { [ "$1" = "$2" ] && echo "ok: $3" || { echo "FAILED: $3"; shot failure; exit 1; }; }
 
@@ -91,7 +100,7 @@ expect "$(adb shell "sha256sum /data/data/$app/files/recoveries/*.img" | cut -d'
 tap "Add IMG file"
 tap "Show roots"
 tap "Downloads"
-tap "TWRP-test.img"
+pick "TWRP-test.img" "Name this recovery"
 wait_for "Name this recovery"; shot 2-name
 tap "Save"
 wait_for "TWRP-test"; shot 3-listed
