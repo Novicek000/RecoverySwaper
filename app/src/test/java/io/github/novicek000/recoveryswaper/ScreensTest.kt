@@ -155,6 +155,16 @@ class ScreensTest {
     fun firstStart() {
         show(ready.copy(current = original, entries = listOf(original), offerExport = true))
         shoot("first-start")
+        compose.onNodeWithText("Dodaj pierwsze recovery").assertExists()
+    }
+
+    @Test
+    fun onlyAddedRecoveryIsActive() {
+        show(ready.copy(entries = listOf(original, twrp)), dark = true)
+        shoot("only-added-active")
+        compose.onAllNodesWithText("Dodaj pierwsze recovery").assertCountEquals(0)
+        compose.onAllNodesWithText("Moje recovery").assertCountEquals(0)
+        compose.onNodeWithText("Przywróć").assertExists()
     }
 
     @Test

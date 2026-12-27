@@ -16,8 +16,8 @@ android {
         applicationId = "io.github.novicek000.recoveryswaper"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0-beta1"
+        versionCode = 2
+        versionName = "1.0.1"
     }
 
     androidResources {
